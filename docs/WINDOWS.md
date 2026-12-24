@@ -55,6 +55,20 @@ npm run dist:win
 Without Wine the Windows build cannot be produced on Linux — build on Windows
 instead. The Ubuntu `.deb`/`.AppImage` are built with `npm run dist:linux`.
 
+**Native module note (cross-build only):** electron-builder does not cross-compile
+native C++ addons, so a Linux cross-build would otherwise bundle the *Linux*
+`better-sqlite3` binary and crash on Windows. Before packaging, stage the Windows
+prebuilt and restore the Linux one afterwards:
+```bash
+cd node_modules/better-sqlite3
+cp build/Release/better_sqlite3.node /tmp/bsq-linux.node          # backup
+npx prebuild-install -r electron -t <electronVersion> --arch x64 --platform win32
+cd ../../ && npx electron-builder --win                            # packs the Windows .node
+cp /tmp/bsq-linux.node node_modules/better-sqlite3/build/Release/better_sqlite3.node  # restore
+```
+Building natively **on Windows** avoids all of this — `npm install` fetches the
+correct Windows binary automatically.
+
 ## Verifying capture protection during Google Meet (manual, on Windows 11)
 
 Do this on the actual Windows 11 machine with a **separate receiving device**
