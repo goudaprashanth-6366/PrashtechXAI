@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { appendSegment, finalizeUtterance, shouldFlushImmediately, UTTERANCE_SILENCE_MS } from '@shared/utterance'
 
 // Minimal typings for the Web Speech API (not in lib.dom for all targets).
 interface SpeechRecognitionLike extends EventTarget {
@@ -64,9 +65,32 @@ export function useSpeech(language: string, deviceId: string | null) {
   const wantRef = useRef(false)
   const finalRef = useRef('')
   const onSegmentRef = useRef<((text: string) => void) | null>(null)
+  const onUtteranceRef = useRef<((text: string) => void) | null>(null)
+  const utteranceRef = useRef('')
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const onSegment = useCallback((cb: (text: string) => void) => {
     onSegmentRef.current = cb
+  }, [])
+
+  /**
+   * Register a callback that fires once a COMPLETE spoken utterance is detected —
+   * fragmented recognition segments are merged and flushed after a short silence
+   * (or immediately when the speaker ends with a question mark). This is the
+   * preferred signal for automatic question detection.
+   */
+  const onUtterance = useCallback((cb: (text: string) => void) => {
+    onUtteranceRef.current = cb
+  }, [])
+
+  const flushUtterance = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current)
+      silenceTimerRef.current = null
+    }
+    const text = finalizeUtterance(utteranceRef.current)
+    utteranceRef.current = ''
+    if (text) onUtteranceRef.current?.(text)
   }, [])
 
   const meter = useCallback(async () => {
@@ -125,6 +149,14 @@ export function useSpeech(language: string, deviceId: string | null) {
           const seg = res[0].transcript.trim()
           finalRef.current += seg + ' '
           onSegmentRef.current?.(seg)
+          // Accumulate into the current utterance and flush on silence/question.
+          utteranceRef.current = appendSegment(utteranceRef.current, seg)
+          if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+          if (shouldFlushImmediately(utteranceRef.current) || seg.endsWith('?')) {
+            flushUtterance()
+          } else {
+            silenceTimerRef.current = setTimeout(flushUtterance, UTTERANCE_SILENCE_MS)
+          }
         } else {
           interim += res[0].transcript
         }
@@ -155,28 +187,32 @@ export function useSpeech(language: string, deviceId: string | null) {
 
   const pause = useCallback(() => {
     wantRef.current = false
+    flushUtterance()
     recRef.current?.stop()
     setState((s) => ({ ...s, paused: true, listening: false }))
-  }, [])
+  }, [flushUtterance])
 
   const resume = useCallback(() => start(), [start])
 
   const stop = useCallback(() => {
     wantRef.current = false
+    flushUtterance()
     recRef.current?.abort()
     recRef.current = null
     stopMeter()
     setState((s) => ({ ...s, listening: false, paused: false }))
-  }, [stopMeter])
+  }, [stopMeter, flushUtterance])
 
   const clear = useCallback(() => {
     finalRef.current = ''
+    utteranceRef.current = ''
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
     setState((s) => ({ ...s, finalText: '', interimText: '' }))
   }, [])
 
   useEffect(() => () => stop(), [stop])
 
-  return { ...state, start, pause, resume, stop, clear, onSegment }
+  return { ...state, start, pause, resume, stop, clear, onSegment, onUtterance }
 }
 
 export async function listAudioInputs(): Promise<{ id: string; label: string }[]> {

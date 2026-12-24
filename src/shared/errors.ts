@@ -18,21 +18,41 @@ const MESSAGES: Record<AppErrorCode, string> = {
 
 const RETRYABLE: AppErrorCode[] = ['RATE_LIMITED', 'NETWORK', 'DNS', 'QUOTA_EXHAUSTED']
 
-export function makeError(code: AppErrorCode, detail?: string): AppError {
+export function makeError(code: AppErrorCode, detail?: string, retryAfterMs?: number): AppError {
   const base = MESSAGES[code]
   return {
     code,
     message: detail ? `${base} (${detail})` : base,
-    retryable: RETRYABLE.includes(code)
+    retryable: RETRYABLE.includes(code),
+    ...(retryAfterMs != null ? { retryAfterMs } : {})
   }
+}
+
+/** Parse a Retry-After header (seconds or HTTP-date) into milliseconds. */
+export function parseRetryAfter(header: string | null | undefined): number | undefined {
+  if (!header) return undefined
+  const secs = Number(header)
+  if (!Number.isNaN(secs)) return Math.max(0, secs * 1000)
+  const date = Date.parse(header)
+  if (!Number.isNaN(date)) return Math.max(0, date - Date.now())
+  return undefined
+}
+
+/** Extract a Google-style retryDelay (e.g. "retryDelay":"37s") from an error body. */
+export function parseRetryDelay(text: string): number | undefined {
+  const m = text.match(/retrydelay["']?\s*[:=]\s*["']?(\d+(?:\.\d+)?)s/i)
+  return m ? Math.round(parseFloat(m[1]) * 1000) : undefined
 }
 
 /**
  * Map a provider/HTTP error to a normalized AppError.
  * Never leaks secrets: we only inspect status codes and coarse message keywords.
  */
-export function classifyError(err: unknown, status?: number): AppError {
-  const raw = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase()
+export function classifyError(err: unknown, status?: number, retryAfterMs?: number): AppError {
+  const rawText = err instanceof Error ? err.message : String(err ?? '')
+  const raw = rawText.toLowerCase()
+  const advisedDelay = retryAfterMs ?? parseRetryDelay(rawText)
+  const withDelay = (e: AppError): AppError => (advisedDelay != null && e.retryable ? { ...e, retryAfterMs: advisedDelay } : e)
 
   if (status === 401 || raw.includes('api key not valid') || raw.includes('invalid api key') || raw.includes('unauthorized')) {
     return makeError('INVALID_KEY')
@@ -44,19 +64,19 @@ export function classifyError(err: unknown, status?: number): AppError {
     return makeError('INSUFFICIENT_CREDITS')
   }
   if (status === 429 || raw.includes('rate limit') || raw.includes('too many requests')) {
-    return makeError('RATE_LIMITED')
+    return withDelay(makeError('RATE_LIMITED'))
   }
   if (raw.includes('quota') || raw.includes('exhausted') || raw.includes('resource_exhausted')) {
-    return makeError('QUOTA_EXHAUSTED')
+    return withDelay(makeError('QUOTA_EXHAUSTED'))
   }
   if (status === 404 || raw.includes('not found') || raw.includes('model')) {
     if (raw.includes('model')) return makeError('MODEL_UNAVAILABLE')
   }
   if (raw.includes('enotfound') || raw.includes('eai_again') || raw.includes('dns')) {
-    return makeError('DNS')
+    return withDelay(makeError('DNS'))
   }
   if (raw.includes('fetch failed') || raw.includes('network') || raw.includes('econnrefused') || raw.includes('timed out') || raw.includes('etimedout')) {
-    return makeError('NETWORK')
+    return withDelay(makeError('NETWORK'))
   }
   if (raw.includes('abort') || raw.includes('cancel')) {
     return makeError('CANCELLED')

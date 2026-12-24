@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ShieldCheck, ShieldAlert, RefreshCw, CheckCircle2, XCircle, Info } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, RefreshCw, CheckCircle2, XCircle, Info, MonitorUp, Keyboard } from 'lucide-react'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { Card, Notice, PageHeader, Pill, Toggle } from '../components/ui'
@@ -15,12 +15,17 @@ const STATUS_TONE: Record<PrivacyStatus, 'ok' | 'warn' | 'bad' | 'neutral'> = {
 const CHECKLIST = ['Google Meet', 'Microsoft Teams', 'Zoom', 'OBS Studio', 'Native OS screenshot tool', 'Entire-screen sharing']
 
 export function PrivacyPage() {
-  const { updateSettings } = useStore()
+  const { updateSettings, settings } = useStore()
   const [state, setState] = useState<PrivacyState | null>(null)
+  const [displayInfo, setDisplayInfo] = useState<{ display: number; total: number } | null>(null)
 
   useEffect(() => {
     api.privacy.state().then(setState)
   }, [])
+
+  const moveToSeparateDisplay = async () => {
+    setDisplayInfo(await api.overlay.moveNextDisplay())
+  }
 
   const toggle = async (on: boolean) => {
     const st = await api.privacy.setEnabled(on)
@@ -115,12 +120,34 @@ export function PrivacyPage() {
         </Card>
 
         <Card>
-          <h3 className="mb-3 font-semibold text-ink">Safe alternatives</h3>
+          <h3 className="mb-3 font-semibold text-ink">Separate Private Display mode</h3>
+          <p className="text-sm text-ink-muted">
+            The most reliable protection on any OS: keep the private overlay on a display (or virtual monitor) that you do
+            <b> not</b> share. Share only a single window or a specific screen.
+          </p>
+          <div className="mt-3 flex items-center gap-2">
+            <button className="px-btn-primary" onClick={moveToSeparateDisplay}>
+              <MonitorUp size={16} /> Move overlay to next display
+            </button>
+            {displayInfo && (
+              <Pill tone={displayInfo.total > 1 ? 'ok' : 'warn'}>
+                {displayInfo.total > 1 ? `On display ${displayInfo.display} of ${displayInfo.total}` : 'Only 1 display detected'}
+              </Pill>
+            )}
+          </div>
+          {displayInfo && displayInfo.total <= 1 && (
+            <p className="mt-2 text-xs text-ink-muted">
+              Connect a second monitor (or create a virtual display) and share only your primary screen to keep the overlay private.
+            </p>
+          )}
+
+          <h3 className="mb-2 mt-5 font-semibold text-ink">Other safe alternatives</h3>
           <ul className="space-y-2 text-sm text-ink">
             <li>• Share a <b>single application window</b> (not the whole screen) in Meet/Teams/Zoom.</li>
             <li>• Share a <b>browser tab</b> instead of the desktop.</li>
-            <li>• Use the <b>floating overlay on a second display</b> that you do not share.</li>
-            <li>• Use the <b>Emergency Hide</b> shortcut to instantly hide all PrashtechXAI windows.</li>
+            <li className="flex items-center gap-1">
+              • <Keyboard size={13} /> <b>Emergency Hide</b> ({settings.shortcuts.emergencyHide}) instantly hides all PrashtechXAI windows.
+            </li>
           </ul>
           <div className="mt-3">
             <Notice tone="neutral">

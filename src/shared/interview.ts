@@ -155,7 +155,8 @@ function projectToText(p: ProjectDetail): string {
     ['Advantages', p.advantages],
     ['Limitations', p.limitations],
     ['Future enhancements', p.futureEnhancements],
-    ['GitHub', p.github]
+    ['GitHub', p.github],
+    ['Documentation', p.documentation]
   ]
   return fields
     .filter(([, v]) => v && v.trim())

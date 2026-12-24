@@ -1,5 +1,5 @@
 import type { AIModel, ConnectionTestResult, ProviderId } from '@shared/types'
-import { classifyError, makeError } from '@shared/errors'
+import { classifyError, makeError, parseRetryAfter } from '@shared/errors'
 import { estimateTokens } from '@shared/cost'
 import { KNOWN_PAID_MODELS } from '@shared/constants'
 import type { AIProvider, GenerateOptions, GenerateResult } from './types'
@@ -105,7 +105,8 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
       }
       if (!res.ok || !res.body) {
         const body = await res.text().catch(() => '')
-        throw classifyError(new Error(body || `status ${res.status}`), res.status)
+        const retryAfter = parseRetryAfter(res.headers.get('retry-after'))
+        throw classifyError(new Error(body || `status ${res.status}`), res.status, retryAfter)
       }
 
       const reader = res.body.getReader()

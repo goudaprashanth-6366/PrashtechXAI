@@ -26,23 +26,35 @@ export function detectCapability(): PrivacyCapability {
   let contentProtection: PrivacyStatus = 'unverified'
   const notes: string[] = []
 
+  // Native desktop-environment introspection (Linux) for accurate reporting.
+  const desktop = (process.env.XDG_CURRENT_DESKTOP || process.env.DESKTOP_SESSION || process.env.GDMSESSION || '').toLowerCase()
+  const compositor = desktop.includes('gnome')
+    ? 'GNOME (Mutter)'
+    : desktop.includes('kde') || desktop.includes('plasma')
+      ? 'KDE (KWin)'
+      : desktop.includes('sway') || desktop.includes('wlroots') || desktop.includes('hyprland')
+        ? 'wlroots-based'
+        : desktop || 'unknown'
+
   if (p === 'win32') {
     contentProtection = 'supported'
-    notes.push('Windows supports setContentProtection (SetWindowDisplayAffinity). Verified capture exclusion in most apps.')
+    notes.push('Windows supports native content protection via SetWindowDisplayAffinity (Electron setContentProtection). Verified capture exclusion in most apps.')
     notes.push('Entire-screen hardware capture tools may still bypass protection — never guaranteed invisible.')
   } else if (p === 'darwin') {
     contentProtection = 'supported'
-    notes.push('macOS supports window-level content protection (sharingType=none).')
+    notes.push('macOS supports native window-level content protection (NSWindow sharingType = none via setContentProtection).')
     notes.push('Grant Screen Recording permission for accurate results. Entire-display capture is never guaranteed excluded.')
   } else if (p === 'linux') {
+    notes.push(`Detected desktop environment: ${compositor} on ${sessionType.toUpperCase()}.`)
     if (sessionType === 'wayland') {
       contentProtection = 'unsupported'
-      notes.push('Wayland does not expose reliable per-window capture exclusion to Electron. Content protection is NOT available.')
+      notes.push('Wayland provides no per-window capture-exclusion API to applications (no equivalent of SetWindowDisplayAffinity). Neither Electron nor a native Rust/C++/C module can exclude a window from capture here — the capability does not exist at the OS/compositor level. Reporting honestly as UNSUPPORTED.')
+      notes.push('Screen sharing on Wayland goes through the xdg-desktop-portal (PipeWire); the portal lets you pick a window or screen but offers no way to hide a specific window from the stream.')
     } else {
       contentProtection = 'limited'
-      notes.push('X11 has no dependable per-window capture exclusion. Treat protection as best-effort only.')
+      notes.push('X11 has no dependable per-window capture exclusion; any client can read another window via XGetImage/XComposite. A native module cannot change this. Treat protection as best-effort only.')
     }
-    notes.push('Recommended alternatives on Linux: share a single window or browser tab instead of the entire screen, or use a separate private display.')
+    notes.push('Reliable alternative on Linux: use the Separate Private Display mode below, or share a single window / browser tab instead of the entire screen.')
   } else {
     contentProtection = 'unsupported'
     notes.push('Unknown platform — content protection cannot be verified.')

@@ -136,10 +136,10 @@ export function CopilotPage() {
     setCurrent(null)
   }
 
-  // Auto-answer detected questions from the live transcript.
+  // Auto-answer complete spoken questions (debounced utterances, not fragments).
   useEffect(() => {
-    speech.onSegment((seg) => {
-      if (cfg?.autoAnswer && !streaming && isCompleteQuestion(seg)) answer(seg)
+    speech.onUtterance((utterance) => {
+      if (cfg?.autoAnswer && !streaming && isCompleteQuestion(utterance)) answer(utterance)
     })
   }, [cfg?.autoAnswer, streaming, resume, projects, smartMode, history])
 

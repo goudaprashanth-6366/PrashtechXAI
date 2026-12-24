@@ -64,6 +64,8 @@ export interface AppError {
   code: AppErrorCode
   message: string
   retryable: boolean
+  /** Provider-advised wait before retrying (ms), from Retry-After / retryDelay. */
+  retryAfterMs?: number
 }
 
 export type ChatRole = 'user' | 'assistant' | 'system'
@@ -354,6 +356,7 @@ export interface PrashtechAPI {
   overlay: {
     toggle(): Promise<{ visible: boolean }>
     setOpacity(v: number): Promise<void>
+    moveNextDisplay(): Promise<{ display: number; total: number }>
   }
   shell: {
     openExternal(url: string): Promise<void>

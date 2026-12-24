@@ -110,7 +110,10 @@ export async function generate(req: GenerateRequest, emit: (e: StreamEvent) => v
         }
         // Retry only transient errors, and only if not already aborted.
         if (err.retryable && attempt < maxAttempts && !controller.signal.aborted) {
-          await sleep(500 * 2 ** (attempt - 1)) // 500ms, 1s, 2s
+          // Honor a provider-advised delay (Retry-After / retryDelay); else back off.
+          const backoff = 500 * 2 ** (attempt - 1) // 500ms, 1s, 2s
+          const wait = Math.min(err.retryAfterMs ?? backoff, 15_000)
+          await sleep(wait)
           continue
         }
         emit({ requestId: req.requestId, type: 'error', error: err })

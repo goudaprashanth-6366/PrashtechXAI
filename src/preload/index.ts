@@ -90,7 +90,8 @@ const api: PrashtechAPI = {
   },
   overlay: {
     toggle: () => ipcRenderer.invoke(IPC.overlay.toggle),
-    setOpacity: (v: number) => ipcRenderer.invoke(IPC.overlay.setOpacity, v)
+    setOpacity: (v: number) => ipcRenderer.invoke(IPC.overlay.setOpacity, v),
+    moveNextDisplay: () => ipcRenderer.invoke(IPC.overlay.moveNextDisplay)
   },
   shell: {
     openExternal: (url: string) => ipcRenderer.invoke(IPC.shell.openExternal, url)

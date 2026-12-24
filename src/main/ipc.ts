@@ -1,4 +1,4 @@
-import { app, ipcMain, shell, type IpcMainInvokeEvent, dialog, BrowserWindow } from 'electron'
+import { app, ipcMain, shell, type IpcMainInvokeEvent, dialog, BrowserWindow, screen } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
@@ -237,6 +237,26 @@ export function registerIpc(privacy: PrivacyService): void {
   h(IPC.overlay.setOpacity, (_e, v) => {
     const overlay = getOverlayWindow()
     if (overlay) overlay.setOpacity(Math.min(1, Math.max(0.3, Number(v) || 1)))
+  })
+  h(IPC.overlay.moveNextDisplay, () => {
+    const overlay = getOverlayWindow()
+    const displays = screen.getAllDisplays()
+    if (!overlay || displays.length === 0) return { display: 0, total: displays.length }
+    const [ox, oy] = overlay.getPosition()
+    const currentIdx = displays.findIndex((d) => {
+      const b = d.bounds
+      return ox >= b.x && ox < b.x + b.width && oy >= b.y && oy < b.y + b.height
+    })
+    const nextIdx = (Math.max(0, currentIdx) + 1) % displays.length
+    const target = displays[nextIdx].workArea
+    const [w, h2] = overlay.getSize()
+    overlay.setPosition(
+      Math.round(target.x + (target.width - w) / 2),
+      Math.round(target.y + Math.max(24, (target.height - h2) / 4))
+    )
+    overlay.setAlwaysOnTop(true, 'screen-saver') // re-assert on the new display
+    overlay.show()
+    return { display: nextIdx + 1, total: displays.length }
   })
 
   // ---- shell ----

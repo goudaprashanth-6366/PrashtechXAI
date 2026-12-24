@@ -2,6 +2,45 @@
 
 All notable changes to PrashtechXAI are documented here.
 
+## [1.2.0] — 2026-12-25 — Cluely-inspired upgrade
+
+Upgraded in place (data preserved; git tag `v1.1.0-baseline` kept as a checkpoint).
+
+### Real-time AI assistance
+- **Debounced utterance detection**: fragmented speech-recognition segments are
+  now merged into complete questions and flushed on a short silence (1s) or a
+  question mark — far fewer missed/partial auto-questions (shared, unit-tested).
+- **Duplicate-answer prevention** added to the Live Assistant (manual re-ask still
+  allowed); Copilot de-dup retained.
+- **Continuous context** widened (Live now carries the last 6 turns).
+
+### Resume intelligence
+- Project **documentation** is now included in retrieved context for project
+  questions, so answers can draw on supporting docs (unit-tested).
+
+### Floating overlay
+- In-overlay **transparency +/-** controls (persisted), **move-to-next-monitor**
+  button with always-on-top re-assert for multi-monitor setups, and the global
+  **copy-latest-answer** shortcut now works in the overlay.
+
+### Presentation privacy
+- **Deeper native capability detection**: reports the detected desktop
+  environment/compositor (GNOME/KDE/wlroots) and X11 vs Wayland, with precise,
+  honest explanations of why per-window capture exclusion is unavailable on Linux
+  (no OS/compositor API exists — a native Rust/C++/Swift/C# module cannot change
+  this; Windows/macOS already use the native API via Electron).
+- **Separate Private Display mode**: move the private overlay to another display
+  (with display count feedback) as the reliable Linux alternative; emergency-hide
+  shortcut surfaced in the UI.
+
+### Error handling / quota
+- Backoff now honors provider-advised retry timing: **`Retry-After`** header
+  (OpenAI/Groq) and Google **`retryDelay`** (Gemini `RESOURCE_EXHAUSTED`), capped
+  at 15s (unit-tested). Free Mode and no-auto-paid behavior unchanged.
+
+### Tests
+- 70 total (13 new): utterance assembly, retry/quota parsing, documentation context.
+
 ## [1.1.0] — 2026-12-25
 
 ### Added — Real-Time Resume-Based Answer Engine

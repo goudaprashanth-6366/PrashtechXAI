@@ -56,7 +56,7 @@ export const IPC = {
     updateSettings: 'copilot:updateSettings',
     pushToOverlay: 'copilot:pushToOverlay'
   },
-  overlay: { toggle: 'overlay:toggle', setOpacity: 'overlay:setOpacity' },
+  overlay: { toggle: 'overlay:toggle', setOpacity: 'overlay:setOpacity', moveNextDisplay: 'overlay:moveNextDisplay' },
   shell: { openExternal: 'shell:openExternal' },
   events: { shortcut: 'events:shortcut', navigate: 'events:navigate', overlayAnswer: 'events:overlayAnswer' }
 } as const

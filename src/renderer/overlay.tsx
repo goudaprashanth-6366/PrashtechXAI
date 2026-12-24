@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import './index.css'
-import { Send, Copy, Minus, Square, Maximize2, Minimize2, Check } from 'lucide-react'
+import { Send, Copy, Minus, Square, Maximize2, Minimize2, Check, Sun, SunDim, MonitorUp } from 'lucide-react'
 import { StoreProvider, useStore } from './lib/store'
 import { useGenerate } from './hooks/useGenerate'
 import { Markdown } from './components/Markdown'
@@ -11,7 +11,7 @@ import { api } from './lib/api'
 const OVERLAY_SYSTEM = 'You are PrashtechXAI overlay assistant. Keep answers brief and useful for a small floating window.'
 
 function Overlay() {
-  const { settings, providers } = useStore()
+  const { settings, providers, updateSettings } = useStore()
   const { output, streaming, run, cancel } = useGenerate()
   const [input, setInput] = useState('')
   const [history, setHistory] = useState<{ q: string; a: string }[]>([])
@@ -52,6 +52,22 @@ function Overlay() {
     setHistory((h) => [...h, { q, a: full }])
   }
 
+  const adjustOpacity = (delta: number) => {
+    const next = Math.min(1, Math.max(0.3, Math.round((settings.overlayOpacity + delta) * 100) / 100))
+    updateSettings({ overlayOpacity: next })
+  }
+
+  // Keyboard shortcuts: copy latest answer when the global "copy response" fires.
+  useEffect(() => {
+    const off = api.events.onShortcut((action) => {
+      if (action === 'copyResponse') {
+        const latest = live?.a ?? history[history.length - 1]?.a
+        if (latest) navigator.clipboard.writeText(latest)
+      }
+    })
+    return off
+  }, [history, live])
+
   return (
     <div
       className="flex h-screen flex-col overflow-hidden rounded-2xl border border-forest-soft bg-forest text-cream shadow-pop"
@@ -65,6 +81,15 @@ function Overlay() {
           <span className={`h-2 w-2 rounded-full ${configured ? 'bg-emerald-400' : 'bg-red-400'}`} title={configured ? 'Connected' : 'Not configured'} />
         </div>
         <div className="flex items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as unknown as React.CSSProperties}>
+          <button className="rounded p-1 text-xs hover:bg-white/10" onClick={() => adjustOpacity(-0.1)} title="More transparent">
+            <SunDim size={14} />
+          </button>
+          <button className="rounded p-1 text-xs hover:bg-white/10" onClick={() => adjustOpacity(0.1)} title="More opaque">
+            <Sun size={14} />
+          </button>
+          <button className="rounded p-1 hover:bg-white/10" onClick={() => api.overlay.moveNextDisplay()} title="Move to next monitor">
+            <MonitorUp size={14} />
+          </button>
           <button className="rounded p-1 hover:bg-white/10" onClick={() => setCompact((c) => !c)} title="Compact / expand">
             {compact ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
           </button>

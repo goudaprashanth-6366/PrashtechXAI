@@ -6,6 +6,7 @@ import { useGenerate } from '../hooks/useGenerate'
 import { Card, Notice, PageHeader, Pill } from '../components/ui'
 import { Markdown } from '../components/Markdown'
 import { SUPPORTED_LANGUAGES } from '@shared/constants'
+import { normalizeQuestion } from '@shared/interview'
 
 interface QA {
   q: string
@@ -31,17 +32,18 @@ export function LivePage() {
   const [autoAnswer, setAutoAnswer] = useState(true)
   const [current, setCurrent] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const lastAsked = useRef('')
 
   useEffect(() => {
     listAudioInputs().then(setDevices)
   }, [])
 
-  // Auto-detect questions from final transcript segments.
+  // Auto-detect complete spoken questions (debounced utterances, not fragments).
   useEffect(() => {
-    speech.onSegment((seg) => {
-      if (autoAnswer && !streaming && looksLikeQuestion(seg)) ask(seg)
+    speech.onUtterance((utterance) => {
+      if (autoAnswer && !streaming && looksLikeQuestion(utterance)) ask(utterance)
     })
-  }, [autoAnswer, streaming])
+  }, [autoAnswer, streaming, history])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
@@ -50,8 +52,13 @@ export function LivePage() {
   const ask = async (q: string) => {
     const question = q.trim()
     if (!question || streaming) return
+    // Prevent duplicate answers to the same question.
+    const norm = normalizeQuestion(question)
+    if (norm && norm === lastAsked.current) return
+    lastAsked.current = norm
     setCurrent(question)
-    const context = history.slice(-4).flatMap((h) => [
+    // Continuous conversation context (last 6 turns).
+    const context = history.slice(-6).flatMap((h) => [
       { role: 'user' as const, content: h.q },
       { role: 'assistant' as const, content: h.a }
     ])
@@ -184,6 +191,7 @@ export function LivePage() {
                 onChange={(e) => setManual(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
+                    lastAsked.current = ''
                     ask(manual)
                     setManual('')
                   }
@@ -192,6 +200,7 @@ export function LivePage() {
               <button
                 className="px-btn-primary"
                 onClick={() => {
+                  lastAsked.current = ''
                   ask(manual)
                   setManual('')
                 }}
