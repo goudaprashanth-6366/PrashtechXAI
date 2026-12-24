@@ -1,0 +1,184 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ----------------------------------------------------------------------------
+   PrashtechXAI design system
+   Brand: Forest Green #2d493b · Cream #f3fadb · Coral #ff7f50
+   Light and dark modes share the same brand identity.
+---------------------------------------------------------------------------- */
+:root {
+  --forest: #2d493b;
+  --forest-deep: #203529;
+  --forest-soft: #3d5c4c;
+  --cream: #f3fadb;
+  --cream-soft: #e6efd3;
+  --coral: #ff7f50;
+  --coral-dark: #e86a3e;
+  --brand-border: #cad8bb;
+  --brand-muted: #526c58;
+
+  /* Light mode (default): Forest sidebar, Cream background, Coral actions */
+  --px-content: var(--cream);
+  --px-surface: #ffffff;
+  --px-surface-2: var(--cream-soft);
+  --px-surface-3: #f7fbe9;
+  --px-sidebar: var(--forest);
+  --px-text: var(--forest-deep);
+  --px-text-muted: var(--brand-muted);
+  --px-text-invert: var(--cream);
+  --px-border: var(--brand-border);
+  --px-accent: var(--coral);
+  --px-accent-text: #3a1e12; /* dark forest-ish ink on coral for contrast */
+}
+
+.dark {
+  /* Dark mode keeps brand identity: deep forest surfaces, cream text, coral accent */
+  --px-content: #16241c;
+  --px-surface: #1e3228;
+  --px-surface-2: #223a2d;
+  --px-surface-3: #27432f;
+  --px-sidebar: var(--forest-deep);
+  --px-text: var(--cream);
+  --px-text-muted: #a9c0ab;
+  --px-text-invert: var(--cream);
+  --px-border: #35533f;
+  --px-accent: var(--coral);
+  --px-accent-text: #241009;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: Inter, system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: var(--px-content);
+  color: var(--px-text);
+  -webkit-font-smoothing: antialiased;
+  font-size: calc(15px * var(--px-font-scale, 1));
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--px-border);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer components {
+  .px-card {
+    @apply rounded-2xl border border-line bg-surface shadow-card;
+  }
+  .px-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/60 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .px-btn-primary {
+    @apply px-btn bg-accent text-accent-ink hover:bg-coral-dark;
+  }
+  .px-btn-ghost {
+    @apply px-btn bg-transparent text-ink hover:bg-surface-2 border border-line;
+  }
+  .px-btn-soft {
+    @apply px-btn bg-surface-2 text-ink hover:bg-surface-3;
+  }
+  .px-input {
+    @apply w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink
+           placeholder:text-ink-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/50;
+  }
+  .px-label {
+    @apply text-xs font-semibold uppercase tracking-wide text-ink-muted;
+  }
+  .px-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+  .px-navitem {
+    @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition text-cream/80
+           hover:bg-white/10 hover:text-cream;
+  }
+  .px-navitem-active {
+    @apply bg-coral text-accent-ink hover:bg-coral hover:text-accent-ink shadow-sm;
+  }
+}
+
+/* Markdown / prose */
+.px-prose {
+  @apply text-[0.95rem] leading-relaxed;
+}
+.px-prose p {
+  margin: 0.4rem 0;
+}
+.px-prose h1,
+.px-prose h2,
+.px-prose h3 {
+  @apply font-semibold text-ink;
+  margin: 0.8rem 0 0.4rem;
+}
+.px-prose ul,
+.px-prose ol {
+  margin: 0.4rem 0 0.4rem 1.2rem;
+}
+.px-prose ul {
+  list-style: disc;
+}
+.px-prose ol {
+  list-style: decimal;
+}
+.px-prose code {
+  @apply rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[0.85em];
+}
+.px-prose pre {
+  @apply my-3 overflow-x-auto rounded-xl border border-line bg-[#14241b] p-3 text-cream;
+}
+.px-prose pre code {
+  @apply bg-transparent p-0 text-cream;
+}
+.px-prose a {
+  @apply text-coral underline;
+}
+.px-prose table {
+  @apply my-2 w-full border-collapse text-sm;
+}
+.px-prose th,
+.px-prose td {
+  @apply border border-line px-2 py-1 text-left;
+}
+
+/* Overlay window */
+.overlay-body {
+  background: transparent;
+  margin: 0;
+  overflow: hidden;
+}
+
+.px-fade-in {
+  animation: pxFade 0.18s ease-out;
+}
+@keyframes pxFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.px-blink {
+  animation: pxBlink 1s steps(2, start) infinite;
+}
+@keyframes pxBlink {
+  to {
+    visibility: hidden;
+  }
+}

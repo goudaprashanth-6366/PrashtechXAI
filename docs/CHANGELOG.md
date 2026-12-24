@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to PrashtechXAI are documented here.
+
+## [1.1.0] — 2026-12-25
+
+### Added — Real-Time Resume-Based Answer Engine
+- **Resume & Projects** page: upload/create multiple resumes with structured
+  profile fields, mark one active, and a full **Project Details** manager (name,
+  introduction, problem, objectives, technologies, architecture, implementation,
+  personal contribution, challenges, solutions, results, advantages, limitations,
+  future enhancements, GitHub, docs) stored locally in SQLite.
+- **Interview Copilot** page: real-time workflow — authorized mic capture → live
+  transcription → automatic complete-question detection → question
+  categorization & intent → relevant resume/project/JD context retrieval →
+  personalized, first-person, **truthful** Gemini answer, streamed to the page
+  **and the floating overlay**, with follow-up context retention.
+- Automatic recognition of common interview questions (tell me about yourself,
+  explain your project, your role, technologies, why this tech, challenges,
+  solutions, skills, internship, strengths/weaknesses, why hire you, why this
+  role, resume-skill technical questions, and follow-ups).
+- Answer modes: Quick / Standard / Detailed / Technical / Project / Introduction
+  / STAR, plus Smart mode (auto-picks by question), and Shorten / Expand /
+  Regenerate controls.
+- Context toggles (Resume / Projects / Job Description), Auto-Answer on/off,
+  pause/resume, manual Ask AI, copy, response-language selection (English,
+  Kannada, Hindi and more).
+- Strict integrity: never invents experience/qualifications/contributions, clearly
+  flags missing information, de-duplicates questions, minimizes tokens by
+  retrieving only relevant context, respects Free Mode / free-tier limits.
+- Consent gating for audio capture and resume processing; does not bypass
+  assessment, monitoring or proctoring controls.
+- 28 new unit tests for question completeness, classification, answer modes,
+  project relevance scoring, context assembly, prompt building and de-duplication.
+
+## [1.0.0] — 2026-12-24
+
+Initial release.
+
+### Added
+- Electron + React + TypeScript + Vite + Tailwind desktop application scaffold
+  with hardened security (context isolation, sandbox, strict CSP, validated IPC).
+- Forest Green / Cream / Coral design system with light and dark modes and an
+  original X-inspired logo and icon set.
+- Home dashboard with provider, model, connection, mic and privacy status, quick
+  actions, recent sessions, usage overview and system status.
+- Twelve-page sidebar navigation (collapsible).
+- **AI Chat** with streaming, markdown + code highlighting, attachments,
+  regenerate, stop, and local history.
+- **Live Assistant** with mic capture, Web Speech transcription, automatic
+  question detection, multi-language, and streamed answers.
+- **Meeting Assistant** with consent gating, transcription, summaries, key points,
+  action items and export.
+- **Interview Practice** (technical / HR / coding, mock mode, feedback).
+- **Coding Assistant** (generation, debugging, complexity, screenshots).
+- **Screen Analysis** (permission-based capture / upload, vision Q&A).
+- **Knowledge Base** (local document upload, search, grounded answers).
+- **Session History** (search, filter, rename, delete, export TXT/MD/JSON, clear).
+- **API Usage** dashboard with estimated tokens/cost, Free Mode, budgets.
+- **Privacy Center** with honest OS content-protection status and alternatives.
+- **Floating overlay** window (always-on-top, draggable, transparency, compact).
+- Google Gemini (default) + OpenAI + Groq + Ollama providers with Free Mode
+  enforcement, streaming, cancellation, retry/backoff and error normalization.
+- OS-keyring-backed (`safeStorage`) credential storage + env var detection.
+- SQLite persistence (better-sqlite3), data retention.
+- Global keyboard shortcuts with conflict detection; system tray integration.
+- Vitest unit tests for Free Mode, cost, errors, shortcuts and privacy.
+- electron-builder config for `.deb`, `.AppImage`, `.exe`, `.dmg`.
+- Full documentation set.
+
+### Notes
+- Hardware- and OS-dependent features (system-audio capture, content protection)
+  are reported honestly and must be verified on the target platform.

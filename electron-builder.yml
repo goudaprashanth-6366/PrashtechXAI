@@ -1,0 +1,66 @@
+appId: ai.prashtechxai.desktop
+productName: PrashtechXAI
+copyright: Copyright © 2026 PrashtechXAI
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - resources/**/*
+  - package.json
+
+asarUnpack:
+  - "**/node_modules/better-sqlite3/**"
+
+extraMetadata:
+  main: out/main/index.js
+
+# ---- Linux (primary target) ----
+linux:
+  category: Utility
+  icon: resources/icons
+  desktop:
+    Name: PrashtechXAI
+    Comment: Intelligence Beyond Limits.
+    Categories: Utility;Office;
+  target:
+    - target: deb
+      arch: [x64]
+    - target: AppImage
+      arch: [x64]
+  artifactName: PrashtechXAI-${arch}.${ext}
+
+deb:
+  artifactName: PrashtechXAI-amd64.deb
+  maintainer: PrashtechXAI <support@prashtechxai.local>
+
+appImage:
+  artifactName: PrashtechXAI.AppImage
+
+# ---- Windows ----
+win:
+  icon: resources/icons/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  artifactName: PrashtechXAI-Setup.exe
+
+# ---- macOS ----
+mac:
+  icon: resources/icons/icon.icns
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+
+dmg:
+  artifactName: PrashtechXAI.dmg
