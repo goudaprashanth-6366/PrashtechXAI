@@ -2,7 +2,7 @@ import type { AIModel, AppSettings, ProviderId, ShortcutAction } from './types'
 
 export const APP_NAME = 'PrashtechXAI'
 export const APP_TAGLINE = 'Intelligence Beyond Limits.'
-export const APP_VERSION = '1.2.0'
+export const APP_VERSION = '1.3.0'
 
 export const BRAND = {
   forest: '#2d493b',

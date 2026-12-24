@@ -1,22 +1,41 @@
-import { platform } from 'node:os'
+import { platform, release } from 'node:os'
 import type { BrowserWindow } from 'electron'
 import type { PrivacyCapability, PrivacyState, PrivacyStatus } from '@shared/types'
 
+/** Parse the Windows build number from os.release() (e.g. "10.0.22631" -> 22631). */
+export function windowsBuild(osRelease: string): number {
+  const parts = osRelease.split('.')
+  return parts.length >= 3 ? parseInt(parts[2], 10) || 0 : 0
+}
+
+/** Windows 11 is build 22000+. */
+export function isWindows11(osRelease: string): boolean {
+  return windowsBuild(osRelease) >= 22000
+}
+
+/** WDA_EXCLUDEFROMCAPTURE (reliable capture exclusion) exists since Win10 2004 (build 19041). */
+export function supportsExcludeFromCapture(osRelease: string): boolean {
+  return windowsBuild(osRelease) >= 19041
+}
+
 /**
- * Presentation Privacy capability detection.
+ * Pure capability computation (testable without Electron/OS).
  *
  * HONESTY POLICY (required by product spec):
- *  - We never claim the overlay is excluded from capture unless the OS provides
- *    a real, supported mechanism (setContentProtection).
- *  - On Linux we report capability as 'unsupported' or 'limited' because neither
- *    X11 nor Wayland provides reliable per-window capture exclusion to Electron.
- *  - 'unverified' is used until the user runs a manual capture test.
+ *  - Never claim the overlay is excluded from capture unless the OS provides a
+ *    real, supported mechanism (setContentProtection).
+ *  - Linux: 'unsupported' (Wayland) / 'limited' (X11) — no per-window exclusion API.
+ *  - Windows/macOS: 'supported' via the native OS API, but entire-screen sharing
+ *    is never guaranteed invisible.
  */
-export function detectCapability(): PrivacyCapability {
-  const p = platform() // 'linux' | 'win32' | 'darwin'
+export function computeCapability(
+  p: NodeJS.Platform | string,
+  osRelease: string,
+  env: Record<string, string | undefined>
+): PrivacyCapability {
   const sessionType =
     p === 'linux'
-      ? (process.env.XDG_SESSION_TYPE || (process.env.WAYLAND_DISPLAY ? 'wayland' : 'x11')).toLowerCase()
+      ? (env.XDG_SESSION_TYPE || (env.WAYLAND_DISPLAY ? 'wayland' : 'x11')).toLowerCase()
       : p === 'win32'
         ? 'win'
         : p === 'darwin'
@@ -26,8 +45,7 @@ export function detectCapability(): PrivacyCapability {
   let contentProtection: PrivacyStatus = 'unverified'
   const notes: string[] = []
 
-  // Native desktop-environment introspection (Linux) for accurate reporting.
-  const desktop = (process.env.XDG_CURRENT_DESKTOP || process.env.DESKTOP_SESSION || process.env.GDMSESSION || '').toLowerCase()
+  const desktop = (env.XDG_CURRENT_DESKTOP || env.DESKTOP_SESSION || env.GDMSESSION || '').toLowerCase()
   const compositor = desktop.includes('gnome')
     ? 'GNOME (Mutter)'
     : desktop.includes('kde') || desktop.includes('plasma')
@@ -37,9 +55,23 @@ export function detectCapability(): PrivacyCapability {
         : desktop || 'unknown'
 
   if (p === 'win32') {
-    contentProtection = 'supported'
-    notes.push('Windows supports native content protection via SetWindowDisplayAffinity (Electron setContentProtection). Verified capture exclusion in most apps.')
-    notes.push('Entire-screen hardware capture tools may still bypass protection — never guaranteed invisible.')
+    const build = windowsBuild(osRelease)
+    const win11 = isWindows11(osRelease)
+    const excludeCapable = supportsExcludeFromCapture(osRelease)
+    notes.push(`Detected ${win11 ? 'Windows 11' : 'Windows 10'} (build ${build || 'unknown'}).`)
+    if (excludeCapable) {
+      contentProtection = 'supported'
+      notes.push(
+        'Native content protection is available via SetWindowDisplayAffinity with WDA_EXCLUDEFROMCAPTURE ' +
+          '(Windows 10 2004+/Windows 11), applied by Electron setContentProtection. Protected windows are excluded from ' +
+          'most screen captures and screenshots and appear black to capturers.'
+      )
+      notes.push('Entire-screen DRM-grade or hardware capture tools may still bypass protection — never guaranteed invisible.')
+    } else {
+      // Older Windows 10 (<2004) only supports WDA_MONITOR (shows black, less reliable).
+      contentProtection = 'limited'
+      notes.push('This Windows 10 build predates WDA_EXCLUDEFROMCAPTURE (2004/build 19041); only the older WDA_MONITOR behavior is available. Update Windows for reliable capture exclusion.')
+    }
   } else if (p === 'darwin') {
     contentProtection = 'supported'
     notes.push('macOS supports native window-level content protection (NSWindow sharingType = none via setContentProtection).')
@@ -60,9 +92,12 @@ export function detectCapability(): PrivacyCapability {
     notes.push('Unknown platform — content protection cannot be verified.')
   }
 
-  const overlayProtected: PrivacyStatus = contentProtection
+  return { platform: p, sessionType, contentProtection, overlayProtected: contentProtection, notes }
+}
 
-  return { platform: p, sessionType, contentProtection, overlayProtected, notes }
+/** Detect capability for the current process/OS. */
+export function detectCapability(): PrivacyCapability {
+  return computeCapability(platform(), release(), process.env)
 }
 
 export class PrivacyService {
@@ -103,6 +138,15 @@ export class PrivacyService {
   applyToWindow(w: BrowserWindow): void {
     try {
       w.setContentProtection(this.enabled)
+      // Re-assert on show: on Windows the display-affinity can need re-applying
+      // after the window is recreated/shown; this keeps protection reliable.
+      w.on('show', () => {
+        try {
+          w.setContentProtection(this.enabled)
+        } catch {
+          /* ignore */
+        }
+      })
     } catch {
       /* ignore */
     }

@@ -39,9 +39,12 @@ deb:
 appImage:
   artifactName: PrashtechXAI.AppImage
 
-# ---- Windows ----
+# ---- Windows (Windows 10/11) ----
 win:
   icon: resources/icons/icon.ico
+  publisherName: PrashtechXAI
+  legalTrademarks: PrashtechXAI
+  requestedExecutionLevel: asInvoker
   target:
     - target: nsis
       arch: [x64]
@@ -52,7 +55,10 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  menuCategory: PrashtechXAI
+  deleteAppDataOnUninstall: false # preserve resumes, settings, keys and history
   artifactName: PrashtechXAI-Setup.exe
+  uninstallDisplayName: PrashtechXAI ${version}
 
 # ---- macOS ----
 mac:

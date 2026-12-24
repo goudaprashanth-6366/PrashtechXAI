@@ -2,6 +2,33 @@
 
 All notable changes to PrashtechXAI are documented here.
 
+## [1.3.0] — 2026-12-25 — Windows 11 support
+
+Added Windows 10/11 support to the existing app (Ubuntu build preserved; same
+codebase, no separate application). Data, resumes, settings and Gemini
+integration untouched.
+
+### Windows presentation privacy (native)
+- Uses the native OS capability via Electron `setContentProtection` →
+  `SetWindowDisplayAffinity` with **WDA_EXCLUDEFROMCAPTURE** (Win10 2004+/Win11).
+- **Windows-specific capability detection**: detects Windows 11 vs 10 and build
+  number; reports **Supported** (build ≥ 19041), **Limited** (older Win10, only
+  WDA_MONITOR — prompts to update Windows).
+- Content protection is **re-asserted on window show** for reliability.
+- Honest reporting preserved: entire-screen sharing is never guaranteed invisible;
+  does not bypass monitoring/proctoring/security controls.
+
+### Windows installer
+- electron-builder NSIS config hardened: publisher name, `asInvoker` execution
+  level, Start-menu category, versioned uninstaller, and **app data preserved on
+  uninstall**. Produces `PrashtechXAI-Setup.exe`.
+
+### Docs & tests
+- New `docs/WINDOWS.md`: build steps and a Google Meet entire-screen verification
+  checklist using a separate receiving device.
+- Privacy detection refactored into a pure, testable `computeCapability`; 9 new
+  Windows unit tests (79 total). Linux/Wayland honesty verified as a regression.
+
 ## [1.2.0] — 2026-12-25 — Cluely-inspired upgrade
 
 Upgraded in place (data preserved; git tag `v1.1.0-baseline` kept as a checkpoint).
