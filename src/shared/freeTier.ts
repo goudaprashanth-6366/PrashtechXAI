@@ -1,5 +1,18 @@
-import type { AIModel, ProviderId } from './types'
+import type { AIModel, ModelKind, ProviderId } from './types'
 import { GEMINI_FREE_PREFIXES, KNOWN_FREE_MODELS, KNOWN_PAID_MODELS } from './constants'
+
+/**
+ * Classify what a model is for, from its id. Used to keep chat features from
+ * selecting transcription / text-to-speech / safety models (which cannot answer
+ * chat-completion requests). Provider-agnostic; works for Groq & OpenAI ids.
+ */
+export function classifyModelKind(id: string): ModelKind {
+  const s = id.toLowerCase()
+  if (/whisper|transcrib|speech-to-text|\bstt\b/.test(s)) return 'transcription'
+  if (/\btts\b|text-to-speech|orpheus|playai-tts/.test(s)) return 'tts'
+  if (/guard|moderation|safety/.test(s)) return 'safety'
+  return 'chat'
+}
 
 /**
  * Decide whether a model id is free-tier eligible.
@@ -18,6 +31,14 @@ export function isFreeModel(provider: ProviderId, modelId: string): boolean {
     // Pro/Ultra model free.
     if (id.includes('pro') || id.includes('ultra')) return false
     return GEMINI_FREE_PREFIXES.some((p) => id.startsWith(p)) || id.includes('flash')
+  }
+  if (provider === 'groq') {
+    // Groq's developer tier serves its hosted models for free (rate-limited);
+    // there is no auto-billing on the free tier. Any hosted Groq model is
+    // therefore free-tier eligible UNLESS the registry explicitly marks a
+    // specific model paid (handled by the `known` lookup above). This is the
+    // SINGLE rule shared by the model picker and the backend Free Mode gate.
+    return true
   }
   if (provider === 'ollama') return true // local models cost nothing
   return false

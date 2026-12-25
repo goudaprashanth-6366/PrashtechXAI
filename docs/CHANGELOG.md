@@ -2,6 +2,43 @@
 
 All notable changes to PrashtechXAI are documented here.
 
+## [1.3.2] — 2026-12-25 — Groq Free Mode validation fix
+
+Fixes `Free Mode is ON: "openai/gpt-oss-20b" is not verified free-tier.` even
+though the Settings dropdown showed the model as free. Root cause: two
+inconsistent free-tier checks — the Groq model list annotated **every** model
+free for display, while the backend Free Mode gate only recognised a short
+static registry, so GPT-OSS (and other current Groq models) were blocked.
+
+### Single source of truth
+- The model picker (frontend) and the Free Mode gate (backend) now both derive
+  free-tier eligibility from the **same** `isFreeModel()` rule. They can no
+  longer disagree.
+- `isFreeModel('groq', …)` recognises Groq's free developer tier: its hosted
+  models are free-tier eligible (the registry can still mark a specific model
+  paid). **GPT-OSS 20B and 120B** are included.
+
+### Model categories
+- New `classifyModelKind()` separates **chat / transcription / tts / safety**
+  models. The pickers for AI Chat, Live, Meeting, Interview Copilot and Coding
+  now only offer **chat** models — Whisper (transcription), PlayAI/Orpheus (TTS)
+  and Llama-Guard (safety) are no longer selectable for chat and can't cause
+  "model" errors.
+
+### Connection test & auto-selection
+- Groq/OpenAI **Test connection** now verifies real answer generation (a minimal
+  chat completion against an available free chat model), not just a model list.
+- Auto-selection picks a verified free **chat** model when the stored one is
+  unavailable; it never auto-selects a paid or non-chat model.
+
+### Rate limits & quota
+- Groq **per-day** limit exhaustion is classified as `QUOTA_EXHAUSTED`
+  (distinct from transient per-minute `RATE_LIMITED`); `Retry-After` honoured.
+
+### Preserved
+- API keys, settings, resumes, history, branding and Free Mode untouched.
+  14 new unit tests (107 total), including a frontend/backend consistency test.
+
 ## [1.3.1] — 2026-12-25 — Gemini model availability fix
 
 Fixes the "The selected model is unavailable. Choose a different model." error.

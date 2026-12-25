@@ -2,7 +2,7 @@ import type { AIModel, AppSettings, ProviderId, ShortcutAction } from './types'
 
 export const APP_NAME = 'PrashtechXAI'
 export const APP_TAGLINE = 'Intelligence Beyond Limits.'
-export const APP_VERSION = '1.3.1'
+export const APP_VERSION = '1.3.2'
 
 export const BRAND = {
   forest: '#2d493b',
@@ -61,7 +61,12 @@ export const KNOWN_FREE_MODELS: AIModel[] = [
     supportsAudio: false,
     contextWindow: 1_000_000,
     note: 'Lightweight rolling free-tier Flash alias.'
-  }
+  },
+  // --- Groq (free developer tier; chat models) ---
+  { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B', provider: 'groq', freeTier: true, supportsImages: false, supportsAudio: false, kind: 'chat', contextWindow: 131_072, note: 'Open-weight GPT-OSS on Groq free tier.' },
+  { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', provider: 'groq', freeTier: true, supportsImages: false, supportsAudio: false, kind: 'chat', contextWindow: 131_072, note: 'Open-weight GPT-OSS on Groq free tier.' },
+  { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile', provider: 'groq', freeTier: true, supportsImages: false, supportsAudio: false, kind: 'chat' },
+  { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', provider: 'groq', freeTier: true, supportsImages: false, supportsAudio: false, kind: 'chat', note: 'Fast Groq free-tier default.' }
 ]
 
 /**
@@ -89,9 +94,7 @@ export const DEFAULT_MODELS: Record<ProviderId, string> = {
 export const KNOWN_PAID_MODELS: AIModel[] = [
   { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', provider: 'gemini', freeTier: false, supportsImages: true, supportsAudio: true, note: 'May incur charges.' },
   { id: 'gpt-4o-mini', label: 'GPT-4o mini', provider: 'openai', freeTier: false, supportsImages: true, supportsAudio: false },
-  { id: 'gpt-4o', label: 'GPT-4o', provider: 'openai', freeTier: false, supportsImages: true, supportsAudio: false },
-  { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', provider: 'groq', freeTier: true, supportsImages: false, supportsAudio: false, note: 'Groq free developer tier.' },
-  { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile', provider: 'groq', freeTier: true, supportsImages: false, supportsAudio: false }
+  { id: 'gpt-4o', label: 'GPT-4o', provider: 'openai', freeTier: false, supportsImages: true, supportsAudio: false }
 ]
 
 /** Rough per-1M-token estimate (USD) for cost ESTIMATION only — never billed. */
@@ -107,6 +110,8 @@ export const COST_PER_MTOKEN: Record<string, { in: number; out: number }> = {
   'gpt-4o': { in: 2.5, out: 10 },
   'llama-3.1-8b-instant': { in: 0, out: 0 },
   'llama-3.3-70b-versatile': { in: 0, out: 0 },
+  'openai/gpt-oss-20b': { in: 0, out: 0 },
+  'openai/gpt-oss-120b': { in: 0, out: 0 },
   default: { in: 0, out: 0 }
 }
 

@@ -1,7 +1,8 @@
 import type { AIModel, ConnectionTestResult, ProviderId } from '@shared/types'
 import { classifyError, makeError, parseRetryAfter } from '@shared/errors'
 import { estimateTokens } from '@shared/cost'
-import { KNOWN_PAID_MODELS } from '@shared/constants'
+import { isFreeModel, classifyModelKind } from '@shared/freeTier'
+import { KNOWN_FREE_MODELS, KNOWN_PAID_MODELS } from '@shared/constants'
 import type { AIProvider, GenerateOptions, GenerateResult } from './types'
 
 interface Config {
@@ -11,12 +12,21 @@ interface Config {
   fallbackModels: AIModel[]
 }
 
+/** Only chat-capable models can serve the generation features. */
+const isChat = (m: AIModel): boolean => (m.kind ?? 'chat') === 'chat'
+
 /**
  * Factory for OpenAI-compatible Chat Completions providers (OpenAI, Groq).
  * Streaming is parsed from Server-Sent Events.
  */
 export function makeOpenAICompatible(cfg: Config): AIProvider {
-  async function fetchModels(key: string): Promise<AIModel[]> {
+  /**
+   * Discover every model the key exposes, annotated with capability class and
+   * free-tier eligibility. Free-tier eligibility comes from the SHARED
+   * isFreeModel() rule — the exact same check the backend Free Mode gate uses —
+   * so the dropdown and the gate can never disagree.
+   */
+  async function fetchAllModels(key: string): Promise<AIModel[]> {
     const res = await fetch(`${cfg.baseUrl}/models`, {
       headers: { Authorization: `Bearer ${key}` }
     })
@@ -25,17 +35,27 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
     const ids = (json.data ?? []).map((d) => d.id)
     return ids.map((id) => {
       const known = cfg.fallbackModels.find((m) => m.id === id)
-      return (
-        known ?? {
+      const kind = classifyModelKind(id)
+      return {
+        ...(known ?? {
           id,
           label: id,
           provider: cfg.id,
-          freeTier: cfg.id === 'groq', // Groq dev tier is free; OpenAI is paid.
-          supportsImages: /gpt-4o|vision|4\.1/.test(id),
-          supportsAudio: false
-        }
-      )
+          supportsImages: /gpt-4o|vision|4\.1|scout|maverick/.test(id),
+          supportsAudio: kind === 'transcription'
+        }),
+        kind,
+        // Always derive free-tier from the shared rule (single source of truth).
+        freeTier: isFreeModel(cfg.id, id)
+      }
     })
+  }
+
+  /** Chat models only, free-tier first — what the model pickers should offer. */
+  async function fetchChatModels(key: string): Promise<AIModel[]> {
+    const all = await fetchAllModels(key)
+    const chat = all.filter(isChat)
+    return chat.sort((a, b) => Number(b.freeTier) - Number(a.freeTier) || a.id.localeCompare(b.id))
   }
 
   return {
@@ -43,12 +63,12 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
     requiresKey: true,
 
     async listModels(key): Promise<AIModel[]> {
-      if (!key) return cfg.fallbackModels
+      if (!key) return cfg.fallbackModels.filter(isChat)
       try {
-        const models = await fetchModels(key)
-        return models.length ? models : cfg.fallbackModels
+        const models = await fetchChatModels(key)
+        return models.length ? models : cfg.fallbackModels.filter(isChat)
       } catch {
-        return cfg.fallbackModels
+        return cfg.fallbackModels.filter(isChat)
       }
     },
 
@@ -56,13 +76,31 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
       const started = Date.now()
       if (!key) return { ok: false, provider: cfg.id, message: makeError('MISSING_KEY').message, code: 'MISSING_KEY' }
       try {
-        const models = await fetchModels(key)
+        const all = await fetchAllModels(key)
+        const chat = all.filter(isChat)
+        // Verify actual answer generation against an available free chat model.
+        const ping = chat.find((m) => m.freeTier) ?? chat[0]
+        if (ping) {
+          const r = await fetch(`${cfg.baseUrl}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+            body: JSON.stringify({ model: ping.id, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1 })
+          })
+          if (!r.ok) {
+            const body = await r.text().catch(() => '')
+            const retryAfter = parseRetryAfter(r.headers.get('retry-after'))
+            throw classifyError(new Error(body || `status ${r.status}`), r.status, retryAfter)
+          }
+        }
+        const freeChat = chat.filter((m) => m.freeTier).length
         return {
           ok: true,
           provider: cfg.id,
           latencyMs: Date.now() - started,
-          message: `Connected to ${cfg.label}. ${models.length} model(s) available.`,
-          models
+          message: ping
+            ? `Connected to ${cfg.label}. ${chat.length} chat model(s) available (${freeChat} free-tier).`
+            : `Connected to ${cfg.label}, but no chat models are available for this key.`,
+          models: chat.length ? chat : cfg.fallbackModels.filter(isChat)
         }
       } catch (e) {
         const err = classifyError(e)
@@ -166,5 +204,6 @@ export const groqProvider = makeOpenAICompatible({
   id: 'groq',
   label: 'Groq',
   baseUrl: 'https://api.groq.com/openai/v1',
-  fallbackModels: KNOWN_PAID_MODELS.filter((m) => m.provider === 'groq')
+  // Groq's free-tier chat models live in the verified free registry.
+  fallbackModels: KNOWN_FREE_MODELS.filter((m) => m.provider === 'groq')
 })

@@ -11,6 +11,9 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 
 export type ResponseLength = 'short' | 'balanced' | 'detailed'
 
+/** What a model is for. Only `chat` models can answer generation features. */
+export type ModelKind = 'chat' | 'transcription' | 'tts' | 'safety'
+
 export interface AIModel {
   id: string
   label: string
@@ -19,6 +22,8 @@ export interface AIModel {
   freeTier: boolean
   supportsImages: boolean
   supportsAudio: boolean
+  /** Capability class. Defaults to 'chat' when unset. */
+  kind?: ModelKind
   contextWindow?: number
   note?: string
 }

@@ -65,7 +65,14 @@ export function classifyError(err: unknown, status?: number, retryAfterMs?: numb
   }
   // Quota is checked before the generic rate-limit case: Google returns HTTP 429
   // for BOTH, but quota exhaustion carries "quota"/"RESOURCE_EXHAUSTED" in the body.
-  if (raw.includes('quota') || raw.includes('exhausted') || raw.includes('resource_exhausted')) {
+  if (
+    raw.includes('quota') ||
+    raw.includes('exhausted') ||
+    raw.includes('resource_exhausted') ||
+    raw.includes('per day') ||
+    raw.includes('per-day') ||
+    raw.includes('daily limit')
+  ) {
     return withDelay(makeError('QUOTA_EXHAUSTED'))
   }
   if (status === 429 || raw.includes('rate limit') || raw.includes('too many requests')) {
