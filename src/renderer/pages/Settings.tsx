@@ -9,7 +9,8 @@ import {
   KeyRound,
   Trash2,
   Keyboard,
-  Info
+  Info,
+  RefreshCw
 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { api } from '../lib/api'
@@ -57,7 +58,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function SettingsPage() {
-  const { settings, models, updateSettings, refreshProviders, refreshModels } = useStore()
+  const { settings, updateSettings, refreshProviders, refreshModels } = useStore()
   const [encAvailable, setEncAvailable] = useState(true)
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function SettingsPage() {
         </Field>
 
         <Field label="Model">
-          <ModelSelect models={models} freeMode={settings.freeMode} value={settings.model} onChange={(m) => updateSettings({ model: m })} />
+          <ModelField />
         </Field>
 
         <div className="mt-5 space-y-4">
@@ -192,6 +193,51 @@ export function SettingsPage() {
         </div>
         <p className="mt-2 text-sm text-ink-muted">Personal AI Desktop Assistant. All data is stored locally on this device.</p>
       </Section>
+    </div>
+  )
+}
+
+function ModelField() {
+  const { models, settings, updateSettings, refreshModels } = useStore()
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+
+  const refresh = async () => {
+    setBusy(true)
+    setNote(null)
+    const before = settings.model
+    try {
+      const next = await refreshModels()
+      if (next.model !== before) {
+        setNote(`"${before}" is unavailable — switched to free model "${next.model}".`)
+      } else {
+        setNote('Model list refreshed.')
+      }
+    } catch {
+      setNote('Could not refresh models. Check your API key and connection.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const freeCount = models.filter((m) => m.freeTier).length
+
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <ModelSelect models={models} freeMode={settings.freeMode} value={settings.model} onChange={(m) => updateSettings({ model: m })} />
+        </div>
+        <button className="px-btn-soft whitespace-nowrap" onClick={refresh} disabled={busy} title="Fetch the latest models available for your API key">
+          <RefreshCw size={14} className={busy ? 'animate-spin' : ''} /> Refresh models
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-ink-muted">
+        {models.length > 0
+          ? `${models.length} model(s) available · ${freeCount} free-tier.`
+          : 'No models loaded yet — save a Gemini API key, then Refresh models.'}
+      </p>
+      {note && <p className="mt-1 text-xs text-ink-muted">{note}</p>}
     </div>
   )
 }

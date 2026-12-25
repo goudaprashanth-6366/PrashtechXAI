@@ -12,10 +12,37 @@ export function isFreeModel(provider: ProviderId, modelId: string): boolean {
   )
   if (known) return known.freeTier
   if (provider === 'gemini') {
-    return GEMINI_FREE_PREFIXES.some((p) => id.startsWith(p))
+    // Version-agnostic policy: any Flash-family model is free-tier eligible;
+    // Pro / Ultra tiers are paid. This keeps up with new Gemini generations
+    // (3.x, future) without hardcoding model ids, while never marking a paid
+    // Pro/Ultra model free.
+    if (id.includes('pro') || id.includes('ultra')) return false
+    return GEMINI_FREE_PREFIXES.some((p) => id.startsWith(p)) || id.includes('flash')
   }
   if (provider === 'ollama') return true // local models cost nothing
   return false
+}
+
+/**
+ * Pick which model to use after refreshing the available-models list.
+ *
+ * Returns the model id to switch TO when the currently selected model is no
+ * longer available (e.g. Google retired it) or is disallowed under Free Mode;
+ * returns null to keep the current selection. It NEVER returns a paid model —
+ * only a verified free-tier model is auto-selected, so Free Mode is preserved
+ * and paid billing is never enabled automatically.
+ */
+export function reconcileModel(
+  models: AIModel[],
+  currentModel: string,
+  freeMode: boolean
+): string | null {
+  if (models.length === 0) return null // nothing discovered (offline) — keep current
+  const current = models.find((m) => m.id === currentModel)
+  const currentOk = !!current && (!freeMode || current.freeTier)
+  if (currentOk) return null
+  const firstFree = models.find((m) => m.freeTier)
+  return firstFree ? firstFree.id : null
 }
 
 /**

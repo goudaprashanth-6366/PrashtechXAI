@@ -7,6 +7,7 @@ import type {
   UsageSnapshot
 } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/constants'
+import { reconcileModel } from '@shared/freeTier'
 import { api } from './api'
 
 interface Store {
@@ -17,7 +18,7 @@ interface Store {
   system: SystemStatus | null
   ready: boolean
   refreshProviders: () => Promise<void>
-  refreshModels: () => Promise<void>
+  refreshModels: () => Promise<AppSettings>
   refreshUsage: () => Promise<void>
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>
 }
@@ -35,13 +36,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshProviders = async () => setProviders(await api.providers.list())
   const refreshUsage = async () => setUsage(await api.usage.snapshot())
 
+  /**
+   * Fetch the models actually available for the active provider and, if the
+   * currently selected model is no longer available (e.g. Google retired it) or
+   * is disallowed under Free Mode, automatically switch to a verified free-tier
+   * model. Never auto-selects a paid model. Returns the reconciled settings.
+   */
   const refreshModels = async () => {
     const s = await api.settings.get()
+    let list: AIModel[] = []
     try {
-      setModels(await api.providers.listModels(s.provider))
+      list = await api.providers.listModels(s.provider)
     } catch {
-      setModels([])
+      list = []
     }
+    setModels(list)
+    const nextModel = reconcileModel(list, s.model, s.freeMode)
+    if (nextModel && nextModel !== s.model) {
+      const updated = await api.settings.update({ model: nextModel })
+      setSettings(updated)
+      return updated
+    }
+    setSettings(s)
+    return s
   }
 
   const updateSettings = async (patch: Partial<AppSettings>) => {
@@ -58,11 +75,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSettings(s)
       setProviders(p)
       setSystem(sys)
-      try {
-        setModels(await api.providers.listModels(s.provider))
-      } catch {
-        setModels([])
-      }
+      // Discover models and auto-correct the selected model if it was retired.
+      await refreshModels()
       setUsage(await api.usage.snapshot())
       setReady(true)
     })()

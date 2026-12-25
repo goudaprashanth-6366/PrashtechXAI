@@ -23,7 +23,9 @@ interface RunArgs {
  * live streamed text, loading state, and errors. Handles cancellation.
  */
 export function useGenerate() {
-  const { settings } = useStore()
+  const { settings, refreshModels } = useStore()
+  const refreshRef = useRef(refreshModels)
+  refreshRef.current = refreshModels
   const [output, setOutput] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState<AppError | null>(null)
@@ -46,6 +48,9 @@ export function useGenerate() {
       } else if (e.type === 'error') {
         setStreaming(false)
         setError(e.error)
+        // If the selected model was retired/unavailable, refresh the model list
+        // so a verified free-tier model is auto-selected for the next request.
+        if (e.error.code === 'MODEL_UNAVAILABLE') void refreshRef.current()
         resolveRef.current?.(accRef.current)
         resolveRef.current = null
         reqId.current = null

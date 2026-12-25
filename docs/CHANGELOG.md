@@ -2,6 +2,39 @@
 
 All notable changes to PrashtechXAI are documented here.
 
+## [1.3.1] — 2026-12-25 — Gemini model availability fix
+
+Fixes the "The selected model is unavailable. Choose a different model." error.
+Root cause: Google **shut down `gemini-2.0-flash` on 2026-06-01** (and other
+2.0/2.5 Flash versions), but the app hardcoded that id as the default and in the
+connection test. Models are now resolved dynamically. No rebuild — in-place fix.
+
+### Dynamic Gemini models
+- **Removed hardcoded model ids**, including from the connection test. The test
+  now validates the key by listing the account's real models and pinging a
+  currently-available verified free-tier model.
+- **Dynamic discovery**: available models come from `models.list()` for the saved
+  key, filtered to those that support content generation. Retired models simply
+  disappear from the list instead of causing errors.
+- **Version-agnostic free-tier rule**: any Flash-family model (1.5 / 2.x / 3.x and
+  the rolling `gemini-flash-latest` aliases) is treated as free-tier eligible;
+  Pro / Ultra tiers are paid. New Gemini generations work without code changes.
+- **Auto-selection**: when the previously selected model is unavailable or
+  disallowed under Free Mode, the app automatically switches to a verified
+  free-tier model — on startup, after save/test, and after a mid-use failure.
+  It **never auto-selects a paid model** (Free Mode and billing preserved).
+- **Refresh models** button added to Settings → AI Provider.
+- Default Gemini model is now the stable rolling alias `gemini-flash-latest`.
+
+### Error handling
+- Quota exhaustion is classified separately from rate limiting even on HTTP 429;
+  retired/unknown models map to a distinct `MODEL_UNAVAILABLE`; invalid
+  credentials and network/DNS errors remain separate.
+
+### Preserved
+- Saved API keys (OS-keyring encryption), resumes, settings, history, branding and
+  all existing features are untouched. 14 new unit tests (93 total).
+
 ## [1.3.0] — 2026-12-25 — Windows 11 support
 
 Added Windows 10/11 support to the existing app (Ubuntu build preserved; same

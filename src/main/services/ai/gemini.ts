@@ -10,6 +10,30 @@ function client(key: string): GoogleGenAI {
   return new GoogleGenAI({ apiKey: key })
 }
 
+/**
+ * Discover the models actually available to this API key that support content
+ * generation. Throws on auth/network/quota errors so callers (e.g. the
+ * connection test) can classify the failure. No model ids are hardcoded — the
+ * list reflects exactly what Google currently offers for the key, so retired
+ * models (e.g. gemini-2.0-flash after its 2026 shutdown) simply disappear.
+ */
+async function discoverModels(key: string): Promise<AIModel[]> {
+  const ai = client(key)
+  const out: AIModel[] = []
+  const pager = await ai.models.list()
+  for await (const m of pager) {
+    const actions: string[] = (m as any).supportedActions ?? (m as any).supportedGenerationMethods ?? []
+    // Only surface models that can generate content (exclude embeddings, etc.).
+    const supportsGenerate = actions.length === 0 || actions.some((a) => a.toLowerCase().includes('generatecontent'))
+    if (!supportsGenerate) continue
+    const id = String(m.name ?? '').replace(/^models\//, '')
+    if (!id.startsWith('gemini')) continue
+    out.push(annotateGeminiModel(id))
+  }
+  // Sort: free-tier first, then alphabetical.
+  return out.sort((a, b) => Number(b.freeTier) - Number(a.freeTier) || a.id.localeCompare(b.id))
+}
+
 export const geminiProvider: AIProvider = {
   id: 'gemini',
   requiresKey: true,
@@ -17,24 +41,12 @@ export const geminiProvider: AIProvider = {
   async listModels(key): Promise<AIModel[]> {
     if (!key) return KNOWN_FREE_MODELS
     try {
-      const ai = client(key)
-      const out: AIModel[] = []
-      const pager = await ai.models.list()
-      for await (const m of pager) {
-        const actions: string[] = (m as any).supportedActions ?? (m as any).supportedGenerationMethods ?? []
-        const supportsGenerate = actions.length === 0 || actions.some((a) => a.toLowerCase().includes('generatecontent'))
-        if (!supportsGenerate) continue
-        const id = String(m.name ?? '').replace(/^models\//, '')
-        if (!id.startsWith('gemini')) continue
-        out.push(annotateGeminiModel(id))
-      }
-      // Ensure the known free models are always present even if discovery misses them.
-      for (const known of KNOWN_FREE_MODELS) {
-        if (!out.find((o) => o.id === known.id)) out.push(known)
-      }
-      return out.sort((a, b) => Number(b.freeTier) - Number(a.freeTier) || a.id.localeCompare(b.id))
-    } catch (e) {
-      // Degrade to the verified free registry if discovery fails.
+      const discovered = await discoverModels(key)
+      // Use exactly what the account exposes. Only fall back to the known-free
+      // registry when discovery returns nothing usable (so the UI is never empty).
+      return discovered.length > 0 ? discovered : KNOWN_FREE_MODELS
+    } catch {
+      // Discovery failed (offline / transient) — degrade to the verified free registry.
       return KNOWN_FREE_MODELS
     }
   },
@@ -43,18 +55,22 @@ export const geminiProvider: AIProvider = {
     const started = Date.now()
     if (!key) return { ok: false, provider: 'gemini', message: makeError('MISSING_KEY').message, code: 'MISSING_KEY' }
     try {
-      const ai = client(key)
-      await ai.models.generateContent({
-        model: 'gemini-2.0-flash',
-        contents: 'ping'
-      })
-      const models = await this.listModels(key)
+      // Validates the key AND returns the real available models (no hardcoded id).
+      const models = await discoverModels(key)
+      // Confirm generation works against a currently-available verified free model.
+      const ping = models.find((m) => m.freeTier) ?? models[0]
+      if (ping) {
+        await client(key).models.generateContent({ model: ping.id, contents: 'ping' })
+      }
+      const freeCount = models.filter((m) => m.freeTier).length
       return {
         ok: true,
         provider: 'gemini',
         latencyMs: Date.now() - started,
-        message: `Connected to Google Gemini. ${models.filter((m) => m.freeTier).length} free model(s) available.`,
-        models
+        message: ping
+          ? `Connected to Google Gemini. ${freeCount} free model(s) available.`
+          : 'Connected to Google Gemini, but no content-generation models are available for this key.',
+        models: models.length > 0 ? models : KNOWN_FREE_MODELS
       }
     } catch (e) {
       const err = classifyError(e)

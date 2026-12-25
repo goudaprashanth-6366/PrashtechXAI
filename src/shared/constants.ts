@@ -2,7 +2,7 @@ import type { AIModel, AppSettings, ProviderId, ShortcutAction } from './types'
 
 export const APP_NAME = 'PrashtechXAI'
 export const APP_TAGLINE = 'Intelligence Beyond Limits.'
-export const APP_VERSION = '1.3.0'
+export const APP_VERSION = '1.3.1'
 
 export const BRAND = {
   forest: '#2d493b',
@@ -43,54 +43,43 @@ export const DEFAULT_PROVIDER: ProviderId = 'gemini'
  */
 export const KNOWN_FREE_MODELS: AIModel[] = [
   {
-    id: 'gemini-2.0-flash',
-    label: 'Gemini 2.0 Flash',
+    id: 'gemini-flash-latest',
+    label: 'Gemini Flash (latest)',
     provider: 'gemini',
     freeTier: true,
     supportsImages: true,
     supportsAudio: true,
     contextWindow: 1_000_000,
-    note: 'Free-tier eligible Flash model (default).'
+    note: 'Rolling alias that always points at the current free-tier Flash model (default).'
   },
   {
-    id: 'gemini-2.0-flash-lite',
-    label: 'Gemini 2.0 Flash-Lite',
+    id: 'gemini-flash-lite-latest',
+    label: 'Gemini Flash-Lite (latest)',
     provider: 'gemini',
     freeTier: true,
     supportsImages: true,
     supportsAudio: false,
     contextWindow: 1_000_000,
-    note: 'Lightweight free-tier Flash model.'
-  },
-  {
-    id: 'gemini-1.5-flash',
-    label: 'Gemini 1.5 Flash',
-    provider: 'gemini',
-    freeTier: true,
-    supportsImages: true,
-    supportsAudio: true,
-    contextWindow: 1_000_000
-  },
-  {
-    id: 'gemini-1.5-flash-8b',
-    label: 'Gemini 1.5 Flash-8B',
-    provider: 'gemini',
-    freeTier: true,
-    supportsImages: true,
-    supportsAudio: true,
-    contextWindow: 1_000_000
+    note: 'Lightweight rolling free-tier Flash alias.'
   }
 ]
 
-/** Model-id prefixes considered free-tier eligible for Gemini discovery. */
+/**
+ * Model-id prefixes considered free-tier eligible for Gemini discovery.
+ * Kept version-agnostic: any Flash-family model (across 1.5 / 2.x / 3.x and the
+ * rolling `-latest` aliases) is free-tier eligible, while Pro / Ultra are not.
+ * See isFreeModel() for the authoritative rule.
+ */
 export const GEMINI_FREE_PREFIXES = [
-  'gemini-2.0-flash',
+  'gemini-flash',
   'gemini-1.5-flash',
-  'gemini-flash'
+  'gemini-2.0-flash',
+  'gemini-2.5-flash'
 ]
 
 export const DEFAULT_MODELS: Record<ProviderId, string> = {
-  gemini: 'gemini-2.0-flash',
+  // Stable rolling alias — resilient to Google retiring specific versions.
+  gemini: 'gemini-flash-latest',
   openai: 'gpt-4o-mini',
   groq: 'llama-3.1-8b-instant',
   ollama: 'llama3.1'
@@ -107,10 +96,12 @@ export const KNOWN_PAID_MODELS: AIModel[] = [
 
 /** Rough per-1M-token estimate (USD) for cost ESTIMATION only — never billed. */
 export const COST_PER_MTOKEN: Record<string, { in: number; out: number }> = {
+  'gemini-flash-latest': { in: 0, out: 0 },
+  'gemini-flash-lite-latest': { in: 0, out: 0 },
+  'gemini-2.5-flash': { in: 0, out: 0 },
+  'gemini-2.5-flash-lite': { in: 0, out: 0 },
   'gemini-2.0-flash': { in: 0, out: 0 },
-  'gemini-2.0-flash-lite': { in: 0, out: 0 },
   'gemini-1.5-flash': { in: 0, out: 0 },
-  'gemini-1.5-flash-8b': { in: 0, out: 0 },
   'gemini-2.5-pro': { in: 1.25, out: 5 },
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
   'gpt-4o': { in: 2.5, out: 10 },

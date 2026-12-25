@@ -63,14 +63,26 @@ export function classifyError(err: unknown, status?: number, retryAfterMs?: numb
   if (status === 402 || raw.includes('insufficient') || raw.includes('billing') || raw.includes('credit')) {
     return makeError('INSUFFICIENT_CREDITS')
   }
-  if (status === 429 || raw.includes('rate limit') || raw.includes('too many requests')) {
-    return withDelay(makeError('RATE_LIMITED'))
-  }
+  // Quota is checked before the generic rate-limit case: Google returns HTTP 429
+  // for BOTH, but quota exhaustion carries "quota"/"RESOURCE_EXHAUSTED" in the body.
   if (raw.includes('quota') || raw.includes('exhausted') || raw.includes('resource_exhausted')) {
     return withDelay(makeError('QUOTA_EXHAUSTED'))
   }
-  if (status === 404 || raw.includes('not found') || raw.includes('model')) {
-    if (raw.includes('model')) return makeError('MODEL_UNAVAILABLE')
+  if (status === 429 || raw.includes('rate limit') || raw.includes('too many requests')) {
+    return withDelay(makeError('RATE_LIMITED'))
+  }
+  // A retired/unknown/unsupported model (e.g. gemini-2.0-flash after its 2026
+  // shutdown) returns HTTP 404 with "is not found ... or is not supported".
+  if (
+    status === 404 ||
+    raw.includes('not found') ||
+    raw.includes('is not supported') ||
+    raw.includes('not available') ||
+    raw.includes('deprecated') ||
+    raw.includes('shut down') ||
+    (raw.includes('model') && (raw.includes('invalid') || raw.includes('unavailable')))
+  ) {
+    return makeError('MODEL_UNAVAILABLE')
   }
   if (raw.includes('enotfound') || raw.includes('eai_again') || raw.includes('dns')) {
     return withDelay(makeError('DNS'))
