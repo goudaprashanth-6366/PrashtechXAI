@@ -7,6 +7,7 @@ import type {
 } from '@shared/types'
 import { assertAllowed } from '@shared/freeTier'
 import { makeError } from '@shared/errors'
+import { languageDirective, NO_REASONING_DIRECTIVE } from '@shared/language'
 import { RESPONSE_LENGTH_TOKENS } from '@shared/constants'
 import { getKey } from '../credentials'
 import { geminiProvider } from './gemini'
@@ -49,9 +50,10 @@ export function cancel(requestId: string): void {
 function buildSystemPrompt(req: GenerateRequest): string {
   const parts = [req.system?.trim() || 'You are PrashtechXAI, a helpful personal AI assistant.']
   parts.push(RESPONSE_STYLE[req.responseLength])
-  if (req.language && req.language !== 'English') {
-    parts.push(`Respond in ${req.language} unless the user explicitly asks for another language.`)
-  }
+  // Always pin the response language (including English) so multilingual models
+  // cannot drift, and keep internal reasoning out of the answer.
+  parts.push(languageDirective(req.language))
+  parts.push(NO_REASONING_DIRECTIVE)
   return parts.join(' ')
 }
 

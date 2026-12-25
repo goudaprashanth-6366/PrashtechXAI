@@ -2,6 +2,36 @@
 
 All notable changes to PrashtechXAI are documented here.
 
+## [1.3.3] — 2026-12-25 — Response language & reasoning-leak fix
+
+Fixes GPT-OSS (and other models) replying in Arabic/Chinese to English prompts.
+Two root causes: (1) the system prompt sent **no language instruction for the
+default English**, so a multilingual model was free to drift; (2) Groq's default
+`reasoning_format` is **raw**, which embeds GPT-OSS chain-of-thought (often in
+other languages) as `<think>…</think>` inside the answer.
+
+### Consistent response language
+- New shared `languageDirective()` is applied by **every** feature and provider
+  (AI Chat, Live, Meeting, Interview Copilot, Coding; Gemini/Groq/OpenAI/Ollama).
+- English is **always pinned explicitly** (simple, professional English) — never
+  left to the model to infer. English is the default.
+- The directive **overrides the language of earlier conversation messages**, so
+  history can't flip the output language.
+- Global **Response Language** setting now offers **English, Auto Detect,
+  Kannada, Hindi** (plus existing extras). "Auto Detect" mirrors the user's last
+  message. The preference persists across restarts (unchanged storage).
+
+### No reasoning in the final answer
+- Groq reasoning models (GPT-OSS, DeepSeek, Qwen) are requested with
+  `reasoning_format: 'parsed'`, so chain-of-thought is separated from content.
+- A streaming-safe filter strips any `<think>/<reasoning>/<analysis>` blocks that
+  still leak — across chunk boundaries — for all providers. The separate
+  `reasoning` delta field is ignored.
+
+### Tests
+- 12 new unit tests (119 total): language pinning, Auto-Detect, history override,
+  and reasoning stripping (including tags split across streamed chunks).
+
 ## [1.3.2] — 2026-12-25 — Groq Free Mode validation fix
 
 Fixes `Free Mode is ON: "openai/gpt-oss-20b" is not verified free-tier.` even

@@ -2,7 +2,7 @@ import type { AIModel, AppSettings, ProviderId, ShortcutAction } from './types'
 
 export const APP_NAME = 'PrashtechXAI'
 export const APP_TAGLINE = 'Intelligence Beyond Limits.'
-export const APP_VERSION = '1.3.2'
+export const APP_VERSION = '1.3.3'
 
 export const BRAND = {
   forest: '#2d493b',
@@ -153,6 +153,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export const SUPPORTED_LANGUAGES = [
   'English',
+  'Auto Detect',
   'Kannada',
   'Hindi',
   'Tamil',

@@ -2,6 +2,7 @@ import type { AIModel, ConnectionTestResult, ProviderId } from '@shared/types'
 import { classifyError, makeError, parseRetryAfter } from '@shared/errors'
 import { estimateTokens } from '@shared/cost'
 import { isFreeModel, classifyModelKind } from '@shared/freeTier'
+import { createReasoningFilter } from '@shared/reasoning'
 import { KNOWN_FREE_MODELS, KNOWN_PAID_MODELS } from '@shared/constants'
 import type { AIProvider, GenerateOptions, GenerateResult } from './types'
 
@@ -14,6 +15,9 @@ interface Config {
 
 /** Only chat-capable models can serve the generation features. */
 const isChat = (m: AIModel): boolean => (m.kind ?? 'chat') === 'chat'
+
+/** Models that emit chain-of-thought (reasoning) which must be kept out of the answer. */
+const isReasoningModel = (id: string): boolean => /gpt-oss|deepseek|qwen|reasoning|\br1\b|o1|o3/i.test(id)
 
 /**
  * Factory for OpenAI-compatible Chat Completions providers (OpenAI, Groq).
@@ -129,12 +133,19 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
         }
       }
 
+      // For Groq reasoning models (e.g. GPT-OSS), ask the API to separate the
+      // chain-of-thought into message.reasoning instead of embedding it (as
+      // <think>…</think>) in the answer. This is the primary fix for reasoning —
+      // often in another language — leaking into the visible response.
+      const reasoningParams =
+        cfg.id === 'groq' && isReasoningModel(opts.model) ? { reasoning_format: 'parsed' } : {}
+
       let res: Response
       try {
         res = await fetch(`${cfg.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-          body: JSON.stringify({ model: opts.model, messages, max_tokens: opts.maxTokens, stream: true }),
+          body: JSON.stringify({ model: opts.model, messages, max_tokens: opts.maxTokens, stream: true, ...reasoningParams }),
           signal: opts.signal
         })
       } catch (e) {
@@ -153,6 +164,12 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
       let acc = ''
       let tokensIn = 0
       let tokensOut = 0
+      // Defensively strip any reasoning that still leaks into the content stream
+      // (e.g. <think>…</think>) across chunk boundaries.
+      const filter = createReasoningFilter((text) => {
+        acc += text
+        opts.onDelta(text)
+      })
       try {
         for (;;) {
           const { done, value } = await reader.read()
@@ -168,11 +185,10 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
             if (payload === '[DONE]') continue
             try {
               const obj = JSON.parse(payload)
+              // Ignore delta.reasoning (separated chain-of-thought) entirely;
+              // only the visible answer content is streamed to the user.
               const delta = obj.choices?.[0]?.delta?.content
-              if (delta) {
-                acc += delta
-                opts.onDelta(delta)
-              }
+              if (delta) filter.push(delta)
               if (obj.usage) {
                 tokensIn = obj.usage.prompt_tokens ?? tokensIn
                 tokensOut = obj.usage.completion_tokens ?? tokensOut
@@ -186,6 +202,7 @@ export function makeOpenAICompatible(cfg: Config): AIProvider {
         if (opts.signal.aborted) throw makeError('CANCELLED')
         throw classifyError(e)
       }
+      filter.finalize()
       if (!tokensIn) tokensIn = opts.messages.reduce((n, m) => n + estimateTokens(m.content), 0)
       if (!tokensOut) tokensOut = estimateTokens(acc)
       return { tokensIn, tokensOut }

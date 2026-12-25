@@ -43,8 +43,9 @@ interface Turn {
   mode: AnswerMode
 }
 
-const COPILOT_LANGS = SUPPORTED_LANGUAGES.filter((l) => ['English', 'Kannada', 'Hindi'].includes(l)).concat(
-  SUPPORTED_LANGUAGES.filter((l) => !['English', 'Kannada', 'Hindi'].includes(l))
+const COPILOT_PRIORITY = ['English', 'Auto Detect', 'Kannada', 'Hindi']
+const COPILOT_LANGS = SUPPORTED_LANGUAGES.filter((l) => COPILOT_PRIORITY.includes(l)).concat(
+  SUPPORTED_LANGUAGES.filter((l) => !COPILOT_PRIORITY.includes(l))
 )
 
 export function CopilotPage() {

@@ -1,4 +1,5 @@
 import type { AnswerMode, CopilotContexts, ProjectDetail, ResponseLength, ResumeProfile } from './types'
+import { languageDirective, NO_REASONING_DIRECTIVE } from './language'
 
 // ---------------------------------------------------------------------------
 // Question understanding (pure, testable)
@@ -263,11 +264,11 @@ export function buildAnswerPrompt(args: {
     'Base the answer strictly on the provided resume and project context.',
     'CRITICAL: Never invent experience, qualifications, employers, metrics or project contributions that are not in the context.',
     'If the needed information is missing from the context, briefly say that detail is not in the resume yet and answer with what is available, or ask the candidate to add it — do not fabricate.',
-    'Do not repeat an answer you already gave earlier in this conversation; if the question is similar, add something new or go deeper.'
+    'Do not repeat an answer you already gave earlier in this conversation; if the question is similar, add something new or go deeper.',
+    NO_REASONING_DIRECTIVE
   ]
-  if (args.language && args.language.toLowerCase() !== 'english') {
-    lines.push(`Respond in ${args.language}, keeping it natural and speakable.`)
-  }
+  // Always pin the answer language (including English) and keep it speakable.
+  lines.push(`${languageDirective(args.language)} Keep it natural and easy to say aloud.`)
   if (args.missing.length) {
     lines.push(`Known missing information: ${args.missing.join(' ')}`)
   }

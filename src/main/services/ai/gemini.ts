@@ -3,6 +3,7 @@ import type { AIModel, ConnectionTestResult } from '@shared/types'
 import { classifyError, makeError } from '@shared/errors'
 import { estimateTokens } from '@shared/cost'
 import { annotateGeminiModel } from '@shared/freeTier'
+import { createReasoningFilter } from '@shared/reasoning'
 import { KNOWN_FREE_MODELS } from '@shared/constants'
 import type { AIProvider, GenerateOptions, GenerateResult } from './types'
 
@@ -93,6 +94,10 @@ export const geminiProvider: AIProvider = {
     let tokensIn = 0
     let tokensOut = 0
     let acc = ''
+    const filter = createReasoningFilter((text) => {
+      acc += text
+      opts.onDelta(text)
+    })
     try {
       const stream = await ai.models.generateContentStream({
         model: opts.model,
@@ -105,10 +110,7 @@ export const geminiProvider: AIProvider = {
       for await (const chunk of stream) {
         if (opts.signal.aborted) throw makeError('CANCELLED')
         const t = chunk.text ?? ''
-        if (t) {
-          acc += t
-          opts.onDelta(t)
-        }
+        if (t) filter.push(t)
         const usage = (chunk as any).usageMetadata
         if (usage) {
           tokensIn = usage.promptTokenCount ?? tokensIn
@@ -119,6 +121,7 @@ export const geminiProvider: AIProvider = {
       if (opts.signal.aborted) throw makeError('CANCELLED')
       throw classifyError(e)
     }
+    filter.finalize()
     if (!tokensIn) tokensIn = opts.messages.reduce((n, m) => n + estimateTokens(m.content), 0)
     if (!tokensOut) tokensOut = estimateTokens(acc)
     return { tokensIn, tokensOut }
